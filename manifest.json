@@ -1,0 +1,16 @@
+{
+ "name": "Mon budget 2027",
+ "short_name": "Budget",
+ "start_url": "./",
+ "display": "standalone",
+ "background_color": "#fffafc",
+ "theme_color": "#d6337a",
+ "icons": [
+  {
+   "src": "icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}
