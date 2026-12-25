@@ -86,6 +86,7 @@ input:focus,select:focus{border-color:var(--acc)}
 .bub{position:absolute;right:0;bottom:calc(100% + 8px);z-index:3;margin:0;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:14px;font-size:14px;font-weight:600;max-width:240px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .bub::after{content:"";position:absolute;right:16px;top:100%;border:7px solid transparent;border-top-color:var(--ink)}
 .tile{min-height:64px;border-radius:20px;border:1.5px solid var(--line);background:var(--zone);display:flex;align-items:center;gap:10px;padding:10px 14px;font-weight:600;text-align:left}
+.tsub{display:block;font-size:13px;font-weight:500;opacity:.8}
 .tile .ck{width:28px;height:28px;flex:none;border-radius:14px;border:2px solid var(--acc);display:grid;place-items:center;font-size:16px}
 .tile[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}.tile[aria-pressed=true] .ck{background:#fff;border-color:#fff;color:var(--blue)}
 .stp{display:flex;align-items:center;gap:12px}.stp .btn{width:44px;padding:0;font-size:22px}.stp b{min-width:1.5em;text-align:center;font-size:20px}
@@ -211,7 +212,7 @@ const sorties=()=>ptot(p=>p.type!=='Revenu');
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const WEEKS=Array.from({length:52},(_,i)=>ymd(new Date(YEAR,0,4+7*i)));
 S.sem={};S.w=(()=>{const t=todayStr();let i=0;WEEKS.forEach((w,j)=>{if(w<=t)i=j});return i})();
-const HAB=[{k:'zeroL',l:'Lundi',g:'zero'},{k:'zeroM',l:'Mardi',g:'zero'},{k:'sportL',l:'Lundi',g:'sport'},{k:'sportM',l:'Mercredi',g:'sport'},{k:'sportS',l:'Samedi',g:'sport'},{k:'ecran',l:'Soirée sans écran',g:'autre',tip:"De 19h jusqu'au coucher."},{k:'amis',l:'Sortie entre amis',g:'autre'},{k:'plantes',l:'Arroser les plantes',g:'maison'}];
+const HAB=[{k:'zeroL',l:'Lundi',g:'zero',w:1},{k:'zeroM',l:'Mardi',g:'zero',w:1},{k:'sportL',l:'Lundi',g:'sport',w:1},{k:'sportM',l:'Mercredi',g:'sport',w:1},{k:'sportS',l:'Samedi',g:'sport',w:1},{k:'ecran',l:'Soirée sans écran',g:'autre',tip:"De 19h jusqu'au coucher."},{k:'amis',l:'Sortie entre amis',g:'autre'},{k:'plantes',l:'Arroser les plantes',g:'maison',w:1},{k:'aspi',l:'Aspirateur',g:'maison',w:1},{k:'serp',l:'Serpillère',g:'maison',m:2},{k:'draps',l:'Changer les draps',g:'maison',m:2},{k:'grosse',l:'Grosse tâche du mois',g:'maison',m:1,tip:'Une par mois, par exemple : laver le frigo, les vitres, le lave-linge, aspirer le canapé ou laver un placard.'},{k:'serv',l:'Laver les serviettes',g:'maison',m:2},{k:'poub',l:'Sortir les poubelles',g:'maison',w:1}];
 const GRP={zero:'Journées à 0 €',sport:'Sport',autre:'Petits plaisirs',maison:'Maison'};
 const mWeeks=m=>WEEKS.filter(w=>+w.slice(5,7)-1===m);
 const hcnt=(ws,keys)=>ws.reduce((s,w)=>s+keys.filter(k=>S.sem[w]?.[k]).length,0);
@@ -245,18 +246,24 @@ function vMois(){
 
 function hrow(t,n,p){const pc=p?Math.min(100,n/p*100):0;return `<div class="card"><div class="row"><b>${t}</b><span>${p?`${n} sur ${p}`:n}</span></div>${p?`<div class="bar2"><i style="width:${pc.toFixed(1)}%"></i></div><p class="sm">${Math.round(pc)} % réussi</p>`:''}</div>`}
 function vHab(){
- const w=WEEKS[S.w],o=S.sem[w]||{},m=+w.slice(5,7)-1,mw=mWeeks(m),done=HAB.filter(x=>o[x.k]).length;
+ const w=WEEKS[S.w],o=S.sem[w]||{},m=+w.slice(5,7)-1,mw=mWeeks(m),WK=HAB.filter(x=>x.w),done=WK.filter(x=>o[x.k]).length,extra=HAB.filter(x=>!x.w&&o[x.k]).length;
  const [y,mo,d]=w.split('-').map(Number),end=ymd(new Date(y,mo-1,d+6)),mm=S.mois[mkey(m)]||{};
  return `<section class="hero"><div class="wrap">
  <div class="mnav"><button data-act="wprev" aria-label="Semaine précédente" ${S.w===0?'disabled':''}>‹</button><h1>Du ${fd(w)} au ${fd(end)}</h1><button data-act="wnext" aria-label="Semaine suivante" ${S.w===WEEKS.length-1?'disabled':''}>›</button></div>
- <p class="lab">Habitudes cochées cette semaine</p><p class="num">${done} / ${HAB.length}</p>${bar(done,HAB.length,'bar')}</div></section>
- <div class="wrap">${Object.keys(GRP).map(g=>`<h2>${GRP[g]}</h2><div class="tiles">${HAB.filter(x=>x.g===g).map(x=>`<div class="tw"><button class="tile" data-act="hab" data-k="${x.k}" aria-pressed="${!!o[x.k]}"><span class="ck">${o[x.k]?'✓':''}</span>${x.l}</button>${x.tip?`<button class="tipb" data-act="tip" data-k="${x.k}" aria-label="Précision sur ${x.l}" aria-expanded="${S.tip===x.k}">i</button>${S.tip===x.k?`<p class="bub" role="tooltip">${x.tip}</p>`:''}`:''}</div>`).join('')}</div>`).join('')}
+ <p class="lab">Tâches de la semaine faites</p><p class="num">${done} / ${WK.length}</p>${bar(done,WK.length,'bar')}${extra?`<p class="sub">+ ${extra} autre${extra>1?'s':''} cochée${extra>1?'s':''} cette semaine</p>`:''}</div></section>
+ <div class="wrap">${Object.keys(GRP).map(g=>`<h2>${GRP[g]}</h2><div class="tiles">${HAB.filter(x=>x.g===g).map(x=>`<div class="tw"><button class="tile" data-act="hab" data-k="${x.k}" aria-pressed="${!!o[x.k]}"><span class="ck">${o[x.k]?'✓':''}</span><span>${x.l}${x.m?`<small class="tsub">${hcnt(mw,[x.k])} / ${x.m} ce mois</small>`:''}</span></button>${x.tip?`<button class="tipb" data-act="tip" data-k="${x.k}" aria-label="Précision sur ${x.l}" aria-expanded="${S.tip===x.k}">i</button>${S.tip===x.k?`<p class="bub" role="tooltip">${x.tip}</p>`:''}`:''}</div>`).join('')}</div>`).join('')}
  <h2>En ${MOIS[m].toLowerCase()}</h2><div class="cards">
  ${hrow('Jours à 0 €',hcnt(mw,['zeroL','zeroM']),2*mw.length)}
  ${hrow('Séances de sport',hcnt(mw,['sportL','sportM','sportS']),3*mw.length)}
  ${hrow('Soirées sans écran',hcnt(mw,['ecran']))}
  ${hrow('Sorties entre amis',hcnt(mw,['amis']))}
  ${hrow('Plantes arrosées',hcnt(mw,['plantes']),mw.length)}
+ ${hrow('Aspirateur',hcnt(mw,['aspi']),mw.length)}
+ ${hrow('Poubelles sorties',hcnt(mw,['poub']),mw.length)}
+ ${hrow('Serpillère',hcnt(mw,['serp']),2)}
+ ${hrow('Draps changés',hcnt(mw,['draps']),2)}
+ ${hrow('Serviettes lavées',hcnt(mw,['serv']),2)}
+ ${hrow('Grosse tâche du mois',hcnt(mw,['grosse']),1)}
  <div class="card"><div class="row"><b>Livres lus</b><span class="stp"><button class="btn ghost" data-act="liv" data-d="-1" data-m="${m}" aria-label="Un livre de moins">−</button><b>${mm.livres||0}</b><button class="btn ghost" data-act="liv" data-d="1" data-m="${m}" aria-label="Un livre de plus">+</button></span></div>
  <label for="tit">Titres</label><input id="tit" data-act="tit" data-m="${m}" value="${esc(mm.titres||'')}" placeholder="Ex. : L'Étranger, Sapiens…">
  <label style="display:flex;align-items:center;gap:10px;color:var(--ink);margin:14px 0 0"><input type="checkbox" data-act="atel" data-m="${m}" ${mm.atelier?'checked':''} style="width:22px;height:22px;min-height:0;accent-color:var(--blue)"> Atelier créatif fait ce mois-ci</label></div></div>
