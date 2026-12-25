@@ -86,6 +86,7 @@ input:focus,select:focus{border-color:var(--acc)}
 .bub{position:absolute;right:0;bottom:calc(100% + 8px);z-index:3;margin:0;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:14px;font-size:14px;font-weight:600;max-width:240px;box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .bub::after{content:"";position:absolute;right:16px;top:100%;border:7px solid transparent;border-top-color:var(--ink)}
 .tile{min-height:64px;border-radius:20px;border:1.5px solid var(--line);background:var(--zone);display:flex;align-items:center;gap:10px;padding:10px 14px;font-weight:600;text-align:left}
+.tiles.one{grid-template-columns:minmax(0,1fr);gap:8px}.tiles.one .tile{min-height:56px}
 .tsub{display:block;font-size:13px;font-weight:500;opacity:.8}
 .tile .ck{width:28px;height:28px;flex:none;border-radius:14px;border:2px solid var(--acc);display:grid;place-items:center;font-size:16px}
 .tile[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}.tile[aria-pressed=true] .ck{background:#fff;border-color:#fff;color:var(--blue)}
@@ -251,7 +252,7 @@ function vHab(){
  return `<section class="hero"><div class="wrap">
  <div class="mnav"><button data-act="wprev" aria-label="Semaine précédente" ${S.w===0?'disabled':''}>‹</button><h1>Du ${fd(w)} au ${fd(end)}</h1><button data-act="wnext" aria-label="Semaine suivante" ${S.w===WEEKS.length-1?'disabled':''}>›</button></div>
  <p class="lab">Tâches de la semaine faites</p><p class="num">${done} / ${WK.length}</p>${bar(done,WK.length,'bar')}${extra?`<p class="sub">+ ${extra} autre${extra>1?'s':''} cochée${extra>1?'s':''} cette semaine</p>`:''}</div></section>
- <div class="wrap">${Object.keys(GRP).map(g=>`<h2>${GRP[g]}</h2><div class="tiles">${HAB.filter(x=>x.g===g).map(x=>`<div class="tw"><button class="tile" data-act="hab" data-k="${x.k}" aria-pressed="${!!o[x.k]}"><span class="ck">${o[x.k]?'✓':''}</span><span>${x.l}${x.m?`<small class="tsub">${hcnt(mw,[x.k])} / ${x.m} ce mois</small>`:''}</span></button>${x.tip?`<button class="tipb" data-act="tip" data-k="${x.k}" aria-label="Précision sur ${x.l}" aria-expanded="${S.tip===x.k}">i</button>${S.tip===x.k?`<p class="bub" role="tooltip">${x.tip}</p>`:''}`:''}</div>`).join('')}</div>`).join('')}
+ <div class="wrap">${Object.keys(GRP).map(g=>`<h2>${GRP[g]}</h2><div class="tiles${g==='maison'?' one':''}">${HAB.filter(x=>x.g===g).map(x=>`<div class="tw"><button class="tile" data-act="hab" data-k="${x.k}" aria-pressed="${!!o[x.k]}"><span class="ck">${o[x.k]?'✓':''}</span><span>${x.l}${x.m?`<small class="tsub">${hcnt(mw,[x.k])} / ${x.m} ce mois</small>`:''}</span></button>${x.tip?`<button class="tipb" data-act="tip" data-k="${x.k}" aria-label="Précision sur ${x.l}" aria-expanded="${S.tip===x.k}">i</button>${S.tip===x.k?`<p class="bub" role="tooltip">${x.tip}</p>`:''}`:''}</div>`).join('')}</div>`).join('')}
  <h2>En ${MOIS[m].toLowerCase()}</h2><div class="cards">
  ${hrow('Jours à 0 €',hcnt(mw,['zeroL','zeroM']),2*mw.length)}
  ${hrow('Séances de sport',hcnt(mw,['sportL','sportM','sportS']),3*mw.length)}
