@@ -188,7 +188,7 @@ const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const sum=(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0);
 const now=new Date();
 
-const S={plan:null,planOk:false,dep:[],mois:{},cad:[],voy:[],loaded:false,
+const S={wish:[],plan:null,planOk:false,dep:[],mois:{},cad:[],voy:[],loaded:false,
  m:now.getFullYear()===YEAR?now.getMonth():now.getFullYear()>YEAR?11:0,
  tab:(['mois','annee','habitudes','cadeaux','voyages','plan'].includes(location.hash.slice(1))?location.hash.slice(1):'mois')};
 let db=null,pending=false,dl=null;
@@ -306,7 +306,23 @@ function vCad(){
  <details class="add"><summary>Ajouter un cadeau</summary><div class="grid2">
  <div><label for="cP">Pour qui</label><input id="cP"></div><div><label for="cO">Occasion</label><select id="cO"><option>Anniversaire</option><option>Noël</option><option>Autre</option></select></div>
  <div><label for="cD">Date</label><input id="cD" type="date"></div><div><label for="cB">Budget (€)</label><input id="cB" inputmode="decimal"></div></div>
- <div class="acts"><button class="btn" data-act="addcad">Ajouter</button></div></details></div>`}
+ <div class="acts"><button class="btn" data-act="addcad">Ajouter</button></div></details>
+ ${vWish()}</div>`}
+
+function surplus(){
+ const cur=now.getFullYear()===YEAR?now.getMonth():(now.getFullYear()>YEAR?12:0),tot=B.courant+B.resto;let s=0;
+ for(let i=0;i<cur;i++){if(depsOf(i).some(d=>d.env!=='autre'))s+=Math.max(0,tot-spent(i,'courant')-spent(i,'resto'))}
+ return s}
+function vWish(){
+ const list=[...S.wish].sort((a,b)=>(a.achete?1:0)-(b.achete?1:0)||(+a.prix||0)-(+b.prix||0));
+ const sp=surplus(),used=sum(list.filter(x=>x.achete),x=>x.prix),left=sp-used;
+ return `<h2>Ma liste de souhaits</h2>
+ <div class="card"><div class="row"><b>Surplus disponible</b><span class="${left<0?'neg':''}">${eur(left)}</span></div><p class="sm" style="margin-top:6px">Ce qu'il t'est resté sur tes enveloppes les mois passés (${eur(sp)}), moins ce que tu t'es déjà offert (${eur(used)}).</p></div>
+ ${list.length?`<ul class="list">${list.map(x=>{const ok=!x.achete&&(+x.prix||0)<=left;const l=/^https:\/\//.test(x.lien||'')?x.lien:'';return `<li class="${x.achete?'done':''}"><div><b>${esc(x.nom)}</b><span class="sm">${x.achete?'Offert':ok?'Possible avec ton surplus':`Il manque ${eur((+x.prix||0)-Math.max(0,left))}`}${l?` · <a href="${esc(l)}" target="_blank" rel="noopener">voir</a>`:''}</span></div><span class="amt">${eur(x.prix)}</span><label class="chk"><input type="checkbox" data-act="wishok" data-id="${esc(x.id)}" ${x.achete?'checked':''} aria-label="Je me le suis offert"></label><button class="x" data-act="delwish" data-id="${esc(x.id)}" aria-label="Supprimer">×</button></li>`}).join('')}</ul>`:`<p class="empty">Ta liste est vide. Ajoute ce qui te fait envie.</p>`}
+ <details class="add"><summary>Ajouter un souhait</summary><div class="grid2">
+ <div><label for="wN">Quoi</label><input id="wN" placeholder="Ex. : sac, livre…"></div><div><label for="wP">Prix (€)</label><input id="wP" inputmode="decimal"></div></div>
+ <label for="wL">Lien (facultatif)</label><input id="wL" inputmode="url" placeholder="https://…">
+ <div class="acts"><button class="btn" data-act="addwish">Ajouter</button></div></details>`}
 
 function vVoy(){
  const list=[...S.voy].sort((a,b)=>(a.date||'').localeCompare(b.date||''));
@@ -349,6 +365,7 @@ async function doExport(btn){
   add('Habitudes',[['Semaine du',...HAB.map(x=>x.g==='zero'?x.l+' 0 €':x.g==='sport'?'Sport '+x.l.toLowerCase():x.l)],...WEEKS.map(w=>{const o=S.sem[w]||{};return[dt(w),...HAB.map(x=>o[x.k]?'Oui':'')]})]);
   add('Cadeaux',[['Date','Pour qui','Occasion','Budget (€)','Payé (€)','Fait'],...[...S.cad].sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(c=>[dt(c.date),c.personne||'',c.occasion||'',+c.budget||0,c.depense??'',c.fait?'Oui':'Non'])]);
   add('Voyages',[['Date','Destination','Prix payé (€)','Remboursé (€)','Reste à charge (€)','Note'],...[...S.voy].sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(v=>[dt(v.date),v.destination||'',+v.prix||0,+v.rembourse||0,(+v.prix||0)-(+v.rembourse||0),v.note||''])]);
+  add('Souhaits',[['Souhait','Prix (€)','Lien','Offert'],...S.wish.map(x=>[x.nom||'',+x.prix||0,x.lien||'',x.achete?'Oui':''])]);
   add('Mois type',[['Poste','Type','Montant (€)','Compte'],...plan().map(p=>[p.poste,p.type,+p.montant||0,p.compte||''])]);
   const buf=X.write(wb,{bookType:'xlsx',type:'array',cellDates:true});
   const d=new Date(),stamp=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -410,6 +427,7 @@ async function doImport(file){
   rows('Épargne').forEach(r=>putM(r[0],{epargne:n(r[1])}));
   rows('Cadeaux').forEach((r,i)=>{if(!r[1])return;N['b/main/cadeaux/'+uid('c')+i]={date:D(r[0]),personne:String(r[1]),occasion:String(r[2]||''),budget:n(r[3])||0,depense:n(r[4]),fait:r[5]==='Oui'}});
   rows('Voyages').forEach((r,i)=>{if(!r[1]&&r[2]==='')return;N['b/main/voyages/'+uid('v')+i]={date:D(r[0]),destination:String(r[1]||''),prix:n(r[2])||0,rembourse:n(r[3])||0,note:String(r[5]||'')}});
+  rows('Souhaits').forEach((r,i)=>{if(!r[0])return;N['b/main/souhaits/'+uid('w')+i]={nom:String(r[0]),prix:n(r[1])||0,lien:String(r[2]||''),achete:r[3]==='Oui',t:Date.now()+i}});
   rows('Habitudes').forEach(r=>{const w=D(r[0]),o={};HAB.forEach((x,j)=>{if(r[j+1]==='Oui')o[x.k]=true});if(w&&Object.keys(o).length)N['b/main/semaines/'+w]=o});
   S.plan=old;STORE=N;saveLS();toast('Données importées.');
  }catch(e){console.error(e);toast("Import impossible. Vérifie que c'est bien un export de l'appli.")}
@@ -437,6 +455,8 @@ V.addEventListener('click',async e=>{
  if(a==='wnext'&&S.w<WEEKS.length-1){S.w++;render(true)}
  if(a==='hab'){const w=WEEKS[S.w],k=t.dataset.k,o={...(S.sem[w]||{})};o[k]=!o[k];S.sem[w]=o;render(true);put('b/main/semaines/'+w,o)}
  if(a==='liv'){const m=+t.dataset.m,v=Math.max(0,(+(S.mois[mkey(m)]?.livres)||0)+(+t.dataset.d));putMois(m,{livres:v});render(true)}
+ if(a==='addwish'){const n=$('#wN').value.trim(),pr=num($('#wP').value);if(!n||pr==null)return toast('Écris ce que tu veux et son prix.');const x={nom:n,prix:pr,lien:$('#wL').value.trim(),achete:false,t:Date.now()},nid=uid('w');S.wish.push({id:nid,...x});render(true);put('b/main/souhaits/'+nid,x);toast('Souhait ajouté.')}
+ if(a==='delwish'){const x=S.wish.find(y=>y.id===id);if(!x||!await ask(`Retirer « ${x.nom} » de ta liste ?`))return;S.wish=S.wish.filter(y=>y.id!==id);render(true);del('b/main/souhaits/'+id);toast('Souhait retiré.',()=>{S.wish.push(x);render(true);put('b/main/souhaits/'+id,strip(x))})}
  if(a==='delcad'){const c=S.cad.find(x=>x.id===id);if(!c||!await ask(`Supprimer le cadeau pour ${c.personne} ?`))return;S.cad=S.cad.filter(x=>x.id!==id);render(true);del('b/main/cadeaux/'+id);toast('Cadeau supprimé.',()=>{S.cad.push(c);render(true);put('b/main/cadeaux/'+id,strip(c))})}
  if(a==='delvoy'){const v=S.voy.find(x=>x.id===id);if(!v||!await ask(`Supprimer le voyage ${v.destination} ?`))return;S.voy=S.voy.filter(x=>x.id!==id);render(true);del('b/main/voyages/'+id);toast('Voyage supprimé.',()=>{S.voy.push(v);render(true);put('b/main/voyages/'+id,strip(v))})}
  if(a==='delplan'){const i=+t.dataset.i,x=plan()[i];if(!x||!await ask(`Retirer « ${x.poste} » de ton mois type ?`))return;savePlan(plan().filter((_,j)=>j!==i))}
@@ -450,6 +470,7 @@ V.addEventListener('change',e=>{
  if(a==='imp'){doImport(t.files[0]);t.value='';return}
  if(a==='tit'){putMois(+t.dataset.m,{titres:t.value.trim()||undefined});return}
  if(a==='atel'){putMois(+t.dataset.m,{atelier:t.checked});render();return}
+ if(a==='wishok'){const x=S.wish.find(y=>y.id===id);if(!x)return;x.achete=t.checked;render(true);upd('b/main/souhaits/'+id,{achete:t.checked});return}
  if(a==='cadfait'){const c=S.cad.find(x=>x.id===id);if(!c)return;c.fait=t.checked;render(true);upd('b/main/cadeaux/'+id,{fait:t.checked})}
  if(a==='caddep'){const c=S.cad.find(x=>x.id===id);if(!c)return;const v=t.value.trim()===''?null:num(t.value);if(v===undefined)return;c.depense=v;upd('b/main/cadeaux/'+id,{depense:v})}
  if(a==='planmt'){const i=+t.dataset.i,v=num(t.value);if(v==null){t.value=plan()[i].montant;return toast('Écris un montant valide.')}const p=plan().map((x,j)=>j===i?{...x,montant:v}:x);savePlan(p)}
@@ -485,6 +506,7 @@ try{navigator.storage?.persist?.()}catch(_){}
  db.collection('b/main/mois').onSnapshot(s=>{S.mois=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));render()},err);
  db.collection('b/main/cadeaux').onSnapshot(s=>{S.cad=docs(s);render()},err);
  db.collection('b/main/voyages').onSnapshot(s=>{S.voy=docs(s);render()},err);
+ db.collection('b/main/souhaits').onSnapshot(s=>{S.wish=docs(s);render()},err);
  db.collection('b/main/semaines').onSnapshot(s=>{S.sem=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));render()},err);
 })();
 }
